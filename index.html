@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Sidebar Note</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+
+  <!-- MÀN HÌNH KẾT NỐI APPS SCRIPT -->
+  <div id="login-screen" class="screen">
+    <div class="login-box">
+      <div class="login-header">GOOGLE DRIVE NOTE</div>
+      <p class="login-desc">Dán đường dẫn Google Apps Script Web App để đồng bộ ghi chú lên Drive.</p>
+      <input type="password" id="script-url-input" placeholder="https://script.google.com/..." autocomplete="off" style="width:100%;padding:9px 10px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-main);font-size:12px;margin-bottom:12px;outline:none;" />
+      <button id="google-login-btn" class="google-btn">
+        <span>KẾT NỐI GOOGLE DRIVE</span>
+      </button>
+      <div id="login-error" class="error-msg"></div>
+    </div>
+  </div>
+
+  <!-- MÀN HÌNH GHI CHÚ CHÍNH -->
+  <div id="app-screen" class="screen hidden">
+    <div class="top-bar">
+      <div class="tabs-wrapper" id="tabs-container"></div>
+      <button id="add-tab-btn" class="icon-btn" title="Tạo tab mới">+</button>
+    </div>
+
+    <div class="search-bar">
+      <input type="text" id="search-input" placeholder="Tìm kiếm trong các tab & nội dung..." autocomplete="off" />
+      <span id="search-count" class="search-count"></span>
+      <button id="clear-search-btn" class="clear-search-btn hidden" title="Xóa tìm kiếm">&times;</button>
+    </div>
+
+    <div class="toolbar">
+      <span id="sync-status" class="status-text">Đã đồng bộ Drive</span>
+      <div class="toolbar-actions">
+        <button id="theme-toggle-btn" class="tool-btn" title="Chuyển giao diện Sáng / Tối">Tối</button>
+        <button id="font-dec-btn" class="tool-btn" title="Giảm cỡ chữ">A-</button>
+        <span id="font-size-label" class="font-label">14px</span>
+        <button id="font-inc-btn" class="tool-btn" title="Tăng cỡ chữ">A+</button>
+        <button id="logout-btn" class="tool-btn danger-btn" title="Đổi link Apps Script">Link</button>
+      </div>
+    </div>
+
+    <div class="editor-container">
+      <div id="highlight-backdrop" class="highlight-backdrop" aria-hidden="true"></div>
+      <textarea id="note-editor" spellcheck="false" placeholder="Nhập ghi chú tại đây... (Tự động lưu)"></textarea>
+    </div>
+  </div>
+
+</body>
+</html>
