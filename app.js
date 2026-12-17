@@ -30,7 +30,7 @@ const clearSearchBtn = document.getElementById("clear-search-btn");
 
 const noteEditor = document.getElementById("note-editor");
 const syncStatus = document.getElementById("sync-status");
-
+const strikeBtn = document.getElementById("strike-btn");
 const themeToggleBtn = document.getElementById("theme-toggle-btn");
 const fontDecBtn = document.getElementById("font-dec-btn");
 const fontIncBtn = document.getElementById("font-inc-btn");
@@ -734,6 +734,30 @@ themeToggleBtn.addEventListener("click", () => {
   applyTheme();
 });
 
+// Hàm dùng chung để định dạng chữ & tự động lưu
+function applyTextFormat(command) {
+  noteEditor.focus();
+  document.execCommand(command, false, null);
+
+  if (activeTabId && tabsData[activeTabId]) {
+    isTyping = true;
+    tabsData[activeTabId].content = getCleanEditorHtml();
+    tabsData[activeTabId].updatedAt = Date.now();
+    setStatus("Đang nhập...", true);
+
+    clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(() => {
+      saveNotesToDrive();
+    }, 600);
+  }
+}
+
+// Dùng mousedown + preventDefault() để giữ nguyên vùng chữ đang bôi đen khi click nút
+strikeBtn.addEventListener("mousedown", (e) => {
+  e.preventDefault();
+  applyTextFormat("strikeThrough");
+});
+
 // --- TĂNG / GIẢM CỠ CHỮ ---
 function applyFontSize() {
   noteEditor.style.fontSize = `${currentFontSize}px`;
@@ -799,17 +823,27 @@ document.addEventListener("keydown", async (e) => {
       return;
     }
 
-    // Ctrl + B / I / U / T: Định dạng chữ
-    if (document.activeElement === noteEditor && ["b", "i", "u", "t"].includes(key)) {
+    // Ctrl + Shift + X: Gạch ngang chữ (thay cho Ctrl+T bị Chrome chặn)
+    if (document.activeElement === noteEditor && e.shiftKey && key === "x") {
+      e.preventDefault();
+      e.stopPropagation();
+      applyTextFormat("strikeThrough");
+      return;
+    }
+
+    // Ctrl + B / I / U: Định dạng chữ
+    if (document.activeElement === noteEditor && ["b", "i", "u"].includes(key)) {
       e.preventDefault();
       e.stopPropagation();
 
       const cmdMap = {
         b: "bold",
         i: "italic",
-        u: "underline",
-        t: "strikeThrough"
+        u: "underline"
       };
+
+      applyTextFormat(cmdMap[key]);
+    
 
       document.execCommand(cmdMap[key], false, null);
 
