@@ -374,3 +374,125 @@ body, html {
   background-color: var(--accent-orange);
   color: #ffffff;
 }
+/* --- TRẠNG THÁI KÉO THẢ TAB (DRAG & DROP) --- */
+.tab-item {
+  cursor: grab;
+}
+
+.tab-item:active {
+  cursor: grabbing;
+}
+
+.tab-item.dragging {
+  opacity: 0.45;
+  background-color: var(--bg-tab-hover);
+}
+
+.tab-item.drag-over-left {
+  border-left: 2px solid var(--accent-orange) !important;
+}
+
+.tab-item.drag-over-right {
+  border-right: 2px solid var(--accent-orange) !important;
+}
+
+/* --- MENU CHUỘT PHẢI (CONTEXT MENU) --- */
+.context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 165px;
+  background-color: var(--bg-bar);
+  border: 1px solid var(--border-color);
+  border-top: 2px solid var(--accent-orange);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+
+.context-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.context-item:hover {
+  background-color: var(--accent-orange);
+  color: #ffffff;
+}
+
+.context-item.context-danger {
+  border-top: 1px solid var(--border-color);
+}
+
+/* --- HTML CONFIRM MODAL --- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background-color: rgba(0, 0, 0, 0.65);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.modal-box {
+  width: 100%;
+  max-width: 300px;
+  background-color: var(--bg-bar);
+  border: 1px solid var(--border-color);
+  border-top: 3px solid var(--accent-orange);
+  padding: 16px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.modal-header {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  margin-bottom: 10px;
+  color: var(--text-main);
+}
+
+.modal-body {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin-bottom: 16px;
+  word-break: break-word;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modal-btn {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: var(--bg-tab-inactive);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.modal-btn:hover {
+  background-color: var(--bg-tab-hover);
+}
+
+.modal-btn-danger {
+  background-color: var(--accent-orange);
+  border-color: var(--accent-orange);
+  color: #ffffff;
+}
+
+.modal-btn-danger:hover {
+  background-color: var(--accent-orange-hover);
+}
