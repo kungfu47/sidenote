@@ -29,7 +29,7 @@ const searchCount = document.getElementById("search-count");
 const clearSearchBtn = document.getElementById("clear-search-btn");
 
 const noteEditor = document.getElementById("note-editor");
-const highlightBackdrop = document.getElementById("highlight-backdrop");
+
 const syncStatus = document.getElementById("sync-status");
 
 const themeToggleBtn = document.getElementById("theme-toggle-btn");
@@ -289,14 +289,11 @@ async function pullUpdatesInBackground() {
       renderTabs();
 
       if (activeTabUpdated) {
-        const cursorPos = noteEditor.selectionStart;
-        const scrollTop = noteEditor.scrollTop;
-
-        noteEditor.value = tabsData[activeTabId].content || "";
-        noteEditor.selectionStart = noteEditor.selectionEnd = Math.min(cursorPos, noteEditor.value.length);
-        noteEditor.scrollTop = scrollTop;
-        updateHighlights();
-      }
+  const scrollTop = noteEditor.scrollTop;
+  noteEditor.innerHTML = tabsData[activeTabId].content || "";
+  noteEditor.scrollTop = scrollTop;
+  updateHighlights();
+}
 
       setStatus("Đã cập nhật từ Drive", false);
     }
@@ -506,7 +503,7 @@ function switchTab(tabId) {
 
 function loadActiveTabContent() {
   if (activeTabId && tabsData[activeTabId]) {
-    noteEditor.value = tabsData[activeTabId].content || "";
+    noteEditor.innerHTML = (activeTabId && tabsData[activeTabId]) ? (tabsData[activeTabId].content || "") : "";
   } else {
     noteEditor.value = "";
   }
@@ -601,7 +598,109 @@ clearSearchBtn.addEventListener("click", () => {
   updateHighlights();
   noteEditor.focus();
 });
+// Lấy HTML sạch (loại bỏ các thẻ mark tìm kiếm trước khi lưu lên Drive)
+function getCleanEditorHtml() {
+  const clone = noteEditor.cloneNode(true);
+  clone.querySelectorAll("mark.search-hl").forEach((m) => {
+    const parent = m.parentNode;
+    while (m.firstChild) parent.insertBefore(m.firstChild, m);
+    parent.removeChild(m);
+  });
+  return clone.innerHTML;
+}
 
+function clearHighlights() {
+  const marks = noteEditor.querySelectorAll("mark.search-hl");
+  if (!marks.length) return;
+  marks.forEach((m) => {
+    const parent = m.parentNode;
+    while (m.firstChild) parent.insertBefore(m.firstChild, m);
+    parent.removeChild(m);
+  });
+  noteEditor.normalize(); // Gộp các text node lại cho sạch
+}
+
+// Highlight văn bản trong contenteditable bằng TreeWalker
+function highlightTextInEditor(keyword, caseInsensitive = true) {
+  clearHighlights();
+  if (!keyword) return 0;
+
+  const flags = caseInsensitive ? "gi" : "g";
+  const regex = new RegExp(escapeRegExp(keyword), flags);
+  let count = 0;
+
+  const walker = document.createTreeWalker(noteEditor, NodeFilter.SHOW_TEXT, null, false);
+  const textNodes = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeValue && node.nodeValue.trim().length > 0) {
+      textNodes.push(node);
+    }
+  }
+
+  textNodes.forEach((textNode) => {
+    const val = textNode.nodeValue;
+    if (!regex.test(val)) return;
+    regex.lastIndex = 0;
+
+    const frag = document.createDocumentFragment();
+    let lastIndex = 0;
+    let match;
+
+    while ((match = regex.exec(val)) !== null) {
+      count++;
+      if (match.index > lastIndex) {
+        frag.appendChild(document.createTextNode(val.slice(lastIndex, match.index)));
+      }
+      const mark = document.createElement("mark");
+      mark.className = "search-hl";
+      mark.textContent = match[0];
+      frag.appendChild(mark);
+      lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < val.length) {
+      frag.appendChild(document.createTextNode(val.slice(lastIndex)));
+    }
+    textNode.parentNode.replaceChild(frag, textNode);
+  });
+
+  return count;
+}
+
+function updateHighlights() {
+  const trimmedSearch = searchQuery.trim();
+  if (trimmedSearch.length > 0) {
+    const count = highlightTextInEditor(trimmedSearch, true);
+    searchCount.textContent = `${count}`;
+    return;
+  }
+
+  // Highlight khi bôi đen (>= 2 ký tự) giống Sublime Text
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !noteEditor.contains(sel.anchorNode)) {
+    clearHighlights();
+    return;
+  }
+
+  const selectedText = sel.toString();
+  if (selectedText.trim().length < 2 || selectedText.includes("\n")) {
+    clearHighlights();
+    return;
+  }
+
+  // Chỉ tô màu khi có từ 2 lần xuất hiện trở lên trong text
+  const plainText = noteEditor.innerText || "";
+  const regex = new RegExp(escapeRegExp(selectedText), "g");
+  const matches = plainText.match(regex);
+  if (!matches || matches.length < 2) {
+    clearHighlights();
+    return;
+  }
+
+  // Lưu vùng chọn hiện tại tạm thời không làm mất bôi đen khi không cần thiết
+  highlightTextInEditor(selectedText, false);
+}
 // --- HIGHLIGHT THÔNG MINH ---
 function escapeHtml(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -696,7 +795,7 @@ noteEditor.addEventListener("input", () => {
   if (!activeTabId || !tabsData[activeTabId]) return;
 
   isTyping = true;
-  tabsData[activeTabId].content = noteEditor.value;
+  tabsData[activeTabId].content = getCleanEditorHtml();
   tabsData[activeTabId].updatedAt = Date.now();
   setStatus("Đang nhập...", true);
 
@@ -726,7 +825,6 @@ themeToggleBtn.addEventListener("click", () => {
 // --- TĂNG / GIẢM CỠ CHỮ ---
 function applyFontSize() {
   noteEditor.style.fontSize = `${currentFontSize}px`;
-  highlightBackdrop.style.fontSize = `${currentFontSize}px`;
   fontSizeLabel.textContent = `${currentFontSize}px`;
   chrome.storage.local.set({ fontSize: currentFontSize });
 }
@@ -769,7 +867,7 @@ document.addEventListener("keydown", async (e) => {
 
     if (!appScreen.classList.contains("hidden") && activeTabId && tabsData[activeTabId]) {
       clearTimeout(saveTimeout);
-      tabsData[activeTabId].content = noteEditor.value;
+      tabsData[activeTabId].content = getCleanEditorHtml();
       tabsData[activeTabId].updatedAt = Date.now();
       await saveNotesToDrive();
       setStatus("Đã tự động lưu", false);
@@ -783,4 +881,36 @@ document.addEventListener("keydown", async (e) => {
       searchInput.select();
     }
   }
+  // --- ĐỊNH DẠNG CHỮ (CTRL+B, I, U, T) ---
+if ((e.ctrlKey || e.metaKey) && !appScreen.classList.contains("hidden")) {
+  const key = e.key.toLowerCase();
+  const isFocusedEditor = document.activeElement === noteEditor;
+
+  if (isFocusedEditor && ["b", "i", "u", "t"].includes(key)) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const cmdMap = {
+      b: "bold",
+      i: "italic",
+      u: "underline",
+      t: "strikeThrough"
+    };
+
+    document.execCommand(cmdMap[key], false, null);
+
+    // Kích hoạt tự động lưu sau khi đổi định dạng
+    if (activeTabId && tabsData[activeTabId]) {
+      isTyping = true;
+      tabsData[activeTabId].content = getCleanEditorHtml();
+      tabsData[activeTabId].updatedAt = Date.now();
+      setStatus("Đang nhập...", true);
+
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(() => {
+        saveNotesToDrive();
+      }, 600);
+    }
+  }
+}
 });
