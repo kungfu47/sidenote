@@ -843,7 +843,7 @@ document.addEventListener("keydown", async (e) => {
       };
 
       applyTextFormat(cmdMap[key]);
-    
+    }
 
       document.execCommand(cmdMap[key], false, null);
 
