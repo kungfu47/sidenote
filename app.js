@@ -30,6 +30,7 @@ const clearSearchBtn = document.getElementById("clear-search-btn");
 
 const noteEditor = document.getElementById("note-editor");
 const syncStatus = document.getElementById("sync-status");
+
 const strikeBtn = document.getElementById("strike-btn");
 const themeToggleBtn = document.getElementById("theme-toggle-btn");
 const fontDecBtn = document.getElementById("font-dec-btn");
@@ -717,24 +718,7 @@ noteEditor.addEventListener("input", () => {
   }, 600);
 });
 
-// --- CHUYỂN ĐỔI GIAO DIỆN SÁNG / TỐI ---
-function applyTheme() {
-  if (isLightTheme) {
-    document.body.classList.add("light-theme");
-    themeToggleBtn.textContent = "Sáng";
-  } else {
-    document.body.classList.remove("light-theme");
-    themeToggleBtn.textContent = "Tối";
-  }
-  chrome.storage.local.set({ isLightTheme });
-}
-
-themeToggleBtn.addEventListener("click", () => {
-  isLightTheme = !isLightTheme;
-  applyTheme();
-});
-
-// Hàm dùng chung để định dạng chữ & tự động lưu
+// --- ĐỊNH DẠNG CHỮ (DÙNG CHUNG CHO NÚT BẤM & PHÍM TẮT) ---
 function applyTextFormat(command) {
   noteEditor.focus();
   document.execCommand(command, false, null);
@@ -752,10 +736,29 @@ function applyTextFormat(command) {
   }
 }
 
-// Dùng mousedown + preventDefault() để giữ nguyên vùng chữ đang bôi đen khi click nút
-strikeBtn.addEventListener("mousedown", (e) => {
-  e.preventDefault();
-  applyTextFormat("strikeThrough");
+// Dùng mousedown + preventDefault() để không làm mất vùng chữ đang bôi đen
+if (strikeBtn) {
+  strikeBtn.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    applyTextFormat("strikeThrough");
+  });
+}
+
+// --- CHUYỂN ĐỔI GIAO DIỆN SÁNG / TỐI ---
+function applyTheme() {
+  if (isLightTheme) {
+    document.body.classList.add("light-theme");
+    themeToggleBtn.textContent = "Sáng";
+  } else {
+    document.body.classList.remove("light-theme");
+    themeToggleBtn.textContent = "Tối";
+  }
+  chrome.storage.local.set({ isLightTheme });
+}
+
+themeToggleBtn.addEventListener("click", () => {
+  isLightTheme = !isLightTheme;
+  applyTheme();
 });
 
 // --- TĂNG / GIẢM CỠ CHỮ ---
@@ -788,7 +791,7 @@ function setStatus(text, isBusy) {
   }
 }
 
-// --- PHÍM TẮT (ESC, CTRL + S, CTRL + F, CTRL + B/I/U/T) ---
+// --- PHÍM TẮT (ESC, CTRL + S, CTRL + F, CTRL + SHIFT + X, CTRL + B/I/U) ---
 document.addEventListener("keydown", async (e) => {
   if (e.key === "Escape") {
     hideContextMenu();
@@ -843,21 +846,6 @@ document.addEventListener("keydown", async (e) => {
       };
 
       applyTextFormat(cmdMap[key]);
-    }
-
-      document.execCommand(cmdMap[key], false, null);
-
-      if (activeTabId && tabsData[activeTabId]) {
-        isTyping = true;
-        tabsData[activeTabId].content = getCleanEditorHtml();
-        tabsData[activeTabId].updatedAt = Date.now();
-        setStatus("Đang nhập...", true);
-
-        clearTimeout(saveTimeout);
-        saveTimeout = setTimeout(() => {
-          saveNotesToDrive();
-        }, 600);
-      }
     }
   }
 });
