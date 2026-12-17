@@ -1,6 +1,6 @@
 // --- STATE ỨNG DỤNG ---
 let scriptUrl = "";
-let tabsData = {}; // { tabId: { title, content, updatedAt } }
+let tabsData = {}; // { tabId: { title, content, updatedAt, order } }
 let activeTabId = null;
 let currentFontSize = 14;
 let isLightTheme = false;
@@ -9,6 +9,11 @@ let saveTimeout = null;
 let syncInterval = null;
 let isTyping = false;
 let isSyncing = false;
+
+// State cho Context Menu, Confirm Modal, Drag & Drop
+let contextTabId = null;
+let draggedTabId = null;
+let confirmResolve = null;
 
 // --- DOM ELEMENTS ---
 const loginScreen = document.getElementById("login-screen");
@@ -33,6 +38,16 @@ const fontIncBtn = document.getElementById("font-inc-btn");
 const fontSizeLabel = document.getElementById("font-size-label");
 const logoutBtn = document.getElementById("logout-btn");
 
+// Context Menu & Modal elements
+const tabContextMenu = document.getElementById("tab-context-menu");
+const ctxRenameBtn = document.getElementById("ctx-rename-btn");
+const ctxDeleteBtn = document.getElementById("ctx-delete-btn");
+
+const confirmModal = document.getElementById("confirm-modal");
+const confirmMessage = document.getElementById("confirm-message");
+const confirmCancelBtn = document.getElementById("confirm-cancel-btn");
+const confirmOkBtn = document.getElementById("confirm-ok-btn");
+
 // --- KHỞI ĐỘNG EXTENSION ---
 document.addEventListener("DOMContentLoaded", async () => {
   const stored = await chrome.storage.local.get(["scriptUrl", "fontSize", "isLightTheme", "lastActiveTab"]);
@@ -48,6 +63,83 @@ document.addEventListener("DOMContentLoaded", async () => {
     await showApp(stored.lastActiveTab);
   }
 });
+
+// --- CUỘN NGANG THANH TAB BẰNG CON LĂN CHUỘT (MOUSE WHEEL) ---
+tabsContainer.addEventListener(
+  "wheel",
+  (e) => {
+    if (tabsContainer.scrollWidth > tabsContainer.clientWidth) {
+      if (e.deltaY !== 0) {
+        e.preventDefault();
+        tabsContainer.scrollLeft += e.deltaY;
+      }
+    }
+  },
+  { passive: false }
+);
+
+// --- HTML CONFIRM MODAL ---
+function showConfirmModal(message) {
+  return new Promise((resolve) => {
+    confirmResolve = resolve;
+    confirmMessage.textContent = message;
+    confirmModal.classList.remove("hidden");
+    confirmOkBtn.focus();
+  });
+}
+
+function closeConfirmModal(result) {
+  confirmModal.classList.add("hidden");
+  if (confirmResolve) {
+    confirmResolve(result);
+    confirmResolve = null;
+  }
+}
+
+confirmCancelBtn.addEventListener("click", () => closeConfirmModal(false));
+confirmOkBtn.addEventListener("click", () => closeConfirmModal(true));
+confirmModal.addEventListener("click", (e) => {
+  if (e.target === confirmModal) closeConfirmModal(false);
+});
+
+// --- MENU CHUỘT PHẢI CHO TAB ---
+function hideContextMenu() {
+  tabContextMenu.classList.add("hidden");
+  contextTabId = null;
+}
+
+document.addEventListener("click", () => hideContextMenu());
+document.addEventListener("contextmenu", (e) => {
+  if (!e.target.closest(".tab-item")) {
+    hideContextMenu();
+  }
+});
+
+ctxRenameBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const id = contextTabId;
+  hideContextMenu();
+  if (id) renameTab(id);
+});
+
+ctxDeleteBtn.addEventListener("click", async (e) => {
+  e.stopPropagation();
+  const id = contextTabId;
+  hideContextMenu();
+  if (id) await handleDeleteTab(id);
+});
+
+function renameTab(id) {
+  const tab = tabsData[id];
+  if (!tab) return;
+  const newName = prompt("Nhập tên tab mới:", tab.title);
+  if (newName && newName.trim()) {
+    tabsData[id].title = newName.trim();
+    tabsData[id].updatedAt = Date.now();
+    renderTabs();
+    saveNotesToDrive();
+  }
+}
 
 // --- KẾT NỐI APPS SCRIPT ---
 googleLoginBtn.addEventListener("click", handleConnect);
@@ -100,7 +192,7 @@ logoutBtn.addEventListener("click", async () => {
   loginScreen.classList.remove("hidden");
 });
 
-// --- VÀO MÀN HÌNH CHÍNH & KHỞI ĐỘNG ĐỒNG BỘ 2 CHIỀU ---
+// --- VÀO MÀN HÌNH CHÍNH & ĐỒNG BỘ 2 CHIỀU ---
 async function showApp(preferredTabId = null) {
   loginScreen.classList.add("hidden");
   appScreen.classList.remove("hidden");
@@ -108,7 +200,6 @@ async function showApp(preferredTabId = null) {
   startAutoSync();
 }
 
-// Tự động kéo dữ liệu mới mỗi 3 giây + kéo ngay khi vừa click chuột quay lại tab/cửa sổ
 function startAutoSync() {
   stopAutoSync();
   syncInterval = setInterval(() => {
@@ -129,13 +220,31 @@ window.addEventListener("focus", () => {
   }
 });
 
-// Tải ngầm từ Drive và trộn thông minh với dữ liệu hiện tại
+// Sắp xếp danh sách tab theo thuộc tính order
+function getSortedTabIds() {
+  return Object.keys(tabsData).sort((a, b) => {
+    const orderA = typeof tabsData[a].order === "number" ? tabsData[a].order : Number.MAX_SAFE_INTEGER;
+    const orderB = typeof tabsData[b].order === "number" ? tabsData[b].order : Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.localeCompare(b);
+  });
+}
+
+function normalizeTabOrders(sortedIds) {
+  const now = Date.now();
+  sortedIds.forEach((id, idx) => {
+    if (tabsData[id]) {
+      tabsData[id].order = idx;
+      tabsData[id].updatedAt = now;
+    }
+  });
+}
+
 async function pullUpdatesInBackground() {
-  // Tạm hoãn kéo nếu người dùng đang gõ hoặc đang gửi dữ liệu lên
-  if (!scriptUrl || isTyping || isSyncing || document.hidden) return;
+  if (!scriptUrl || isTyping || isSyncing || draggedTabId || document.hidden) return;
 
   try {
-    const res = await fetch(`${scriptUrl}?t=${Date.now()}`); // Tránh cache trình duyệt
+    const res = await fetch(`${scriptUrl}?t=${Date.now()}`);
     if (!res.ok) return;
     const remoteData = await res.json();
 
@@ -144,7 +253,6 @@ async function pullUpdatesInBackground() {
     let hasChanges = false;
     let activeTabUpdated = false;
 
-    // 1. Kiểm tra tab mới hoặc tab được cập nhật mới hơn từ trình duyệt khác
     for (const id of Object.keys(remoteData)) {
       const remoteTab = remoteData[id];
       const localTab = tabsData[id];
@@ -153,15 +261,15 @@ async function pullUpdatesInBackground() {
         tabsData[id] = remoteTab;
         hasChanges = true;
       } else if ((remoteTab.updatedAt || 0) > (localTab.updatedAt || 0)) {
+        const contentChanged = remoteTab.content !== localTab.content;
         tabsData[id] = remoteTab;
         hasChanges = true;
-        if (id === activeTabId) {
+        if (id === activeTabId && contentChanged) {
           activeTabUpdated = true;
         }
       }
     }
 
-    // 2. Kiểm tra tab bị xóa ở trình duyệt khác
     for (const id of Object.keys(tabsData)) {
       if (!remoteData[id]) {
         delete tabsData[id];
@@ -170,7 +278,7 @@ async function pullUpdatesInBackground() {
     }
 
     if (hasChanges) {
-      const keys = Object.keys(tabsData);
+      const keys = getSortedTabIds();
       if (keys.length === 0) return;
 
       if (!tabsData[activeTabId]) {
@@ -181,7 +289,6 @@ async function pullUpdatesInBackground() {
       renderTabs();
 
       if (activeTabUpdated) {
-        // Giữ nguyên vị trí con trỏ và vị trí cuộn khi cập nhật nội dung mới
         const cursorPos = noteEditor.selectionStart;
         const scrollTop = noteEditor.scrollTop;
 
@@ -194,7 +301,7 @@ async function pullUpdatesInBackground() {
       setStatus("Đã cập nhật từ Drive", false);
     }
   } catch (err) {
-    // Bỏ qua lỗi mạng thoáng qua khi chạy ngầm
+    // Bỏ qua lỗi mạng thoáng qua khi đồng bộ ngầm
   }
 }
 
@@ -212,13 +319,14 @@ async function loadNotesFromDrive(preferredTabId = null) {
         [defaultId]: {
           title: "Ghi chú 1",
           content: "",
-          updatedAt: Date.now()
+          updatedAt: Date.now(),
+          order: 0
         }
       };
       await saveNotesToDrive();
     }
 
-    const keys = Object.keys(tabsData);
+    const keys = getSortedTabIds();
     activeTabId = (preferredTabId && tabsData[preferredTabId]) ? preferredTabId : keys[0];
 
     renderTabs();
@@ -255,10 +363,10 @@ async function saveNotesToDrive() {
   }
 }
 
-// --- QUẢN LÝ TAB & TÌM KIẾM ---
+// --- QUẢN LÝ TAB, KÉO THẢ & TÌM KIẾM ---
 function renderTabs() {
   tabsContainer.innerHTML = "";
-  const allIds = Object.keys(tabsData);
+  const allIds = getSortedTabIds();
   const queryLower = searchQuery.trim().toLowerCase();
 
   const filteredIds = queryLower
@@ -280,21 +388,92 @@ function renderTabs() {
     const tab = tabsData[id];
     const tabEl = document.createElement("div");
     tabEl.className = `tab-item ${id === activeTabId ? "active" : ""} ${queryLower ? "search-match" : ""}`;
+    tabEl.dataset.id = id;
+    tabEl.draggable = !queryLower; // Tạm tắt kéo thả khi đang lọc tìm kiếm
+
+    // --- KÉO THẢ ĐỔI VỊ TRÍ TAB (DRAG & DROP) ---
+    tabEl.addEventListener("dragstart", (e) => {
+      draggedTabId = id;
+      tabEl.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", id);
+    });
+
+    tabEl.addEventListener("dragend", () => {
+      draggedTabId = null;
+      tabEl.classList.remove("dragging");
+      document.querySelectorAll(".drag-over-left, .drag-over-right").forEach((el) => {
+        el.classList.remove("drag-over-left", "drag-over-right");
+      });
+    });
+
+    tabEl.addEventListener("dragover", (e) => {
+      if (!draggedTabId || draggedTabId === id) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+
+      const rect = tabEl.getBoundingClientRect();
+      const midX = rect.left + rect.width / 2;
+      tabEl.classList.remove("drag-over-left", "drag-over-right");
+      if (e.clientX < midX) {
+        tabEl.classList.add("drag-over-left");
+      } else {
+        tabEl.classList.add("drag-over-right");
+      }
+    });
+
+    tabEl.addEventListener("dragleave", () => {
+      tabEl.classList.remove("drag-over-left", "drag-over-right");
+    });
+
+    tabEl.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      tabEl.classList.remove("drag-over-left", "drag-over-right");
+      if (!draggedTabId || draggedTabId === id) return;
+
+      const sorted = getSortedTabIds();
+      const fromIndex = sorted.indexOf(draggedTabId);
+      const toIndex = sorted.indexOf(id);
+      if (fromIndex === -1 || toIndex === -1) return;
+
+      const rect = tabEl.getBoundingClientRect();
+      const insertAfter = e.clientX >= rect.left + rect.width / 2;
+
+      sorted.splice(fromIndex, 1);
+      let newIndex = sorted.indexOf(id);
+      if (insertAfter) newIndex += 1;
+      sorted.splice(newIndex, 0, draggedTabId);
+
+      normalizeTabOrders(sorted);
+      draggedTabId = null;
+      renderTabs();
+      await saveNotesToDrive();
+    });
+
+    // --- CHUỘT PHẢI MỞ CONTEXT MENU ---
+    tabEl.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      contextTabId = id;
+
+      tabContextMenu.classList.remove("hidden");
+      const menuW = tabContextMenu.offsetWidth || 165;
+      const menuH = tabContextMenu.offsetHeight || 70;
+      const maxX = window.innerWidth - menuW - 4;
+      const maxY = window.innerHeight - menuH - 4;
+
+      tabContextMenu.style.left = `${Math.min(e.clientX, Math.max(4, maxX))}px`;
+      tabContextMenu.style.top = `${Math.min(e.clientY, Math.max(4, maxY))}px`;
+    });
 
     const titleSpan = document.createElement("span");
     titleSpan.className = "tab-title";
     titleSpan.textContent = tab.title || "Không tiêu đề";
-    titleSpan.title = "Double-click để đổi tên tab";
+    titleSpan.title = "Double-click hoặc chuột phải để đổi tên • Kéo để đổi vị trí";
 
     titleSpan.addEventListener("dblclick", (e) => {
       e.stopPropagation();
-      const newName = prompt("Nhập tên tab mới:", tab.title);
-      if (newName && newName.trim()) {
-        tabsData[id].title = newName.trim();
-        tabsData[id].updatedAt = Date.now();
-        renderTabs();
-        saveNotesToDrive();
-      }
+      renameTab(id);
     });
 
     const closeBtn = document.createElement("button");
@@ -342,24 +521,40 @@ addTabBtn.addEventListener("click", async () => {
     searchCount.textContent = "";
   }
 
+  const sorted = getSortedTabIds();
   const newId = "tab_" + Date.now();
-  const tabNumber = Object.keys(tabsData).length + 1;
+  const tabNumber = sorted.length + 1;
   tabsData[newId] = {
     title: `Ghi chú ${tabNumber}`,
     content: "",
-    updatedAt: Date.now()
+    updatedAt: Date.now(),
+    order: sorted.length
   };
 
   activeTabId = newId;
   chrome.storage.local.set({ lastActiveTab: activeTabId });
   renderTabs();
   loadActiveTabContent();
+
+  // Tự cuộn thanh tab tới tab mới tạo
+  tabsContainer.scrollLeft = tabsContainer.scrollWidth;
   noteEditor.focus();
   await saveNotesToDrive();
 });
 
 async function handleDeleteTab(tabId) {
-  const keys = Object.keys(tabsData);
+  const tab = tabsData[tabId];
+  if (!tab) return;
+
+  const keys = getSortedTabIds();
+  const msg =
+    keys.length <= 1
+      ? `Xóa toàn bộ nội dung trong "${tab.title || "Ghi chú 1"}"?`
+      : `Bạn có chắc chắn muốn xóa tab "${tab.title || "Không tiêu đề"}" không?`;
+
+  const confirmed = await showConfirmModal(msg);
+  if (!confirmed) return;
+
   if (keys.length <= 1) {
     tabsData[tabId].content = "";
     tabsData[tabId].title = "Ghi chú 1";
@@ -371,8 +566,10 @@ async function handleDeleteTab(tabId) {
   }
 
   delete tabsData[tabId];
+  const remainingKeys = getSortedTabIds();
+  normalizeTabOrders(remainingKeys);
+
   if (activeTabId === tabId) {
-    const remainingKeys = Object.keys(tabsData);
     activeTabId = remainingKeys[remainingKeys.length - 1];
     chrome.storage.local.set({ lastActiveTab: activeTabId });
   }
@@ -557,8 +754,15 @@ function setStatus(text, isBusy) {
   }
 }
 
-// --- CHẶN CTRL + S & CTRL + F MẶC ĐỊNH CỦA TRÌNH DUYỆT ---
+// --- PHÍM TẮT (ESC, CTRL + S, CTRL + F) ---
 document.addEventListener("keydown", async (e) => {
+  if (e.key === "Escape") {
+    hideContextMenu();
+    if (!confirmModal.classList.contains("hidden")) {
+      closeConfirmModal(false);
+    }
+  }
+
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
     e.stopPropagation();
