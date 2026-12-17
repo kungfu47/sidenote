@@ -886,7 +886,7 @@ if ((e.ctrlKey || e.metaKey) && !appScreen.classList.contains("hidden")) {
   const key = e.key.toLowerCase();
   const isFocusedEditor = document.activeElement === noteEditor;
 
-  if (isFocusedEditor && ["b", "i", "u", "t"].includes(key)) {
+  if (isFocusedEditor && ["b", "i", "u", "k"].includes(key)) {
     e.preventDefault();
     e.stopPropagation();
 
@@ -894,7 +894,7 @@ if ((e.ctrlKey || e.metaKey) && !appScreen.classList.contains("hidden")) {
       b: "bold",
       i: "italic",
       u: "underline",
-      t: "strikeThrough"
+      k: "strikeThrough"
     };
 
     document.execCommand(cmdMap[key], false, null);
