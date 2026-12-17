@@ -319,60 +319,72 @@ body, html {
   color: #ffffff;
 }
 
-/* --- EDITOR & HIGHLIGHT --- */
+/* --- EDITOR RICH TEXT --- */
 .editor-container {
   position: relative;
   flex: 1;
   width: 100%;
   background-color: var(--bg-main);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.highlight-backdrop,
 #note-editor {
-  position: absolute;
-  top: 0;
-  left: 0;
+  flex: 1;
   width: 100%;
   height: 100%;
   padding: 12px;
-  margin: 0;
-  border: none;
   font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 14px;
   line-height: 1.5;
-  letter-spacing: normal;
-  word-wrap: break-word;
-  white-space: pre-wrap;
+  color: var(--text-main);
+  background-color: var(--bg-main);
   overflow-y: auto;
   overflow-x: hidden;
-}
-
-.highlight-backdrop {
-  z-index: 1;
-  color: transparent;
-  pointer-events: none;
-  user-select: none;
-}
-
-.highlight-backdrop mark {
-  background-color: var(--mark-bg);
-  outline: 1px solid var(--mark-border);
-  color: transparent;
-}
-
-#note-editor {
-  z-index: 2;
-  background-color: transparent;
-  color: var(--text-main);
-  caret-color: var(--caret-color);
-  resize: none;
   outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  caret-color: var(--caret-color);
 }
 
-#note-editor::selection {
+/* Placeholder khi khung ghi chú trống */
+#note-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* Định dạng chữ */
+#note-editor b, #note-editor strong {
+  font-weight: 700;
+}
+
+#note-editor i, #note-editor em {
+  font-style: italic;
+}
+
+#note-editor u {
+  text-decoration: underline;
+}
+
+#note-editor s, #note-editor strike {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+/* Vùng chọn chuột */
+#note-editor::selection,
+#note-editor *::selection {
   background-color: var(--accent-orange);
   color: #ffffff;
+}
+
+/* Highlight tìm kiếm / trùng khớp */
+#note-editor mark.search-hl {
+  background-color: var(--mark-bg);
+  outline: 1px solid var(--mark-border);
+  color: inherit;
 }
 /* --- TRẠNG THÁI KÉO THẢ TAB (DRAG & DROP) --- */
 .tab-item {
