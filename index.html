@@ -51,5 +51,66 @@
     </div>
   </div>
 
+  <!-- MÀN HÌNH KẾT NỐI APPS SCRIPT -->
+  <div id="login-screen" class="screen">
+    <div class="login-box">
+      <div class="login-header">GOOGLE DRIVE NOTE</div>
+      <p class="login-desc">Dán đường dẫn Google Apps Script Web App để đồng bộ ghi chú lên Drive.</p>
+      <input type="password" id="script-url-input" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" style="width:100%;padding:9px 10px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-main);font-size:12px;margin-bottom:12px;outline:none;" />
+      <button id="google-login-btn" class="google-btn">
+        <span>KẾT NỐI GOOGLE DRIVE</span>
+      </button>
+      <div id="login-error" class="error-msg"></div>
+    </div>
+  </div>
+
+  <!-- MÀN HÌNH GHI CHÚ CHÍNH -->
+  <div id="app-screen" class="screen hidden">
+    <div class="top-bar">
+      <div class="tabs-wrapper" id="tabs-container"></div>
+      <button id="add-tab-btn" class="icon-btn" title="Tạo tab mới">+</button>
+    </div>
+
+    <div class="search-bar">
+      <input type="text" id="search-input" placeholder="Tìm kiếm trong các tab & nội dung..." autocomplete="off" />
+      <span id="search-count" class="search-count"></span>
+      <button id="clear-search-btn" class="clear-search-btn hidden" title="Xóa tìm kiếm">&times;</button>
+    </div>
+
+    <div class="toolbar">
+      <span id="sync-status" class="status-text">Đã đồng bộ Drive</span>
+      <div class="toolbar-actions">
+        <button id="theme-toggle-btn" class="tool-btn" title="Chuyển giao diện Sáng / Tối">Tối</button>
+        <button id="font-dec-btn" class="tool-btn" title="Giảm cỡ chữ">A-</button>
+        <span id="font-size-label" class="font-label">14px</span>
+        <button id="font-inc-btn" class="tool-btn" title="Tăng cỡ chữ">A+</button>
+        <button id="logout-btn" class="tool-btn danger-btn" title="Đổi link Apps Script">Link</button>
+      </div>
+    </div>
+
+    <div class="editor-container">
+      <div id="highlight-backdrop" class="highlight-backdrop" aria-hidden="true"></div>
+      <textarea id="note-editor" spellcheck="false" placeholder="Nhập ghi chú tại đây... (Tự động lưu lên Google Drive)"></textarea>
+    </div>
+  </div>
+
+  <!-- MENU CHUỘT PHẢI CHO TAB -->
+  <div id="tab-context-menu" class="context-menu hidden">
+    <button id="ctx-rename-btn" class="context-item">Đổi tên tab (Rename)</button>
+    <button id="ctx-delete-btn" class="context-item context-danger">Xóa tab (Delete)</button>
+  </div>
+
+  <!-- HTML CONFIRM MODAL XÓA GHI CHÚ -->
+  <div id="confirm-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">XÁC NHẬN XÓA</div>
+      <div id="confirm-message" class="modal-body">Bạn có chắc muốn xóa tab này không?</div>
+      <div class="modal-actions">
+        <button id="confirm-cancel-btn" class="modal-btn">Hủy</button>
+        <button id="confirm-ok-btn" class="modal-btn modal-btn-danger">Xóa</button>
+      </div>
+    </div>
+  </div>
+  
 </body>
 </html>
