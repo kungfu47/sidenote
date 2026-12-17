@@ -864,8 +864,8 @@ function sanitizeCalcInput(raw) {
   // 1. Chỉ giữ lại số 0-9, dấu chấm, dấu phẩy và 4 phép toán + - * /
   let cleaned = raw.replace(/[^0-9.,+\-*/]/g, "");
 
-  // 2. Nếu nhập 2 dấu phép toán sát nhau -> tự xóa dấu trước, giữ dấu sau (vd: 1+* -> 1*)
-  cleaned = cleaned.replace(/([+\-*/])[+\-*/]+/g, "$1");
+  // 2. Nếu nhập 2 dấu phép toán sát nhau -> xóa dấu cũ, giữ dấu MỚI NHẤT vừa nhập (vd: 5-+ -> 5+, 1+* -> 1*)
+  cleaned = cleaned.replace(/[+\-*/]+([+\-*/])/g, "$1");
 
   return cleaned;
 }
