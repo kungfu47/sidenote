@@ -513,3 +513,68 @@ body, html {
   font-weight: 700;
   min-width: 22px;
 }
+/* --- MÁY TÍNH NHANH Ở ĐÁY (~100px) --- */
+.quick-calc {
+  height: 100px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: var(--bg-bar);
+  border-top: 2px solid var(--accent-orange);
+  padding: 6px 10px 8px 10px;
+}
+
+.calc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.calc-clear-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.calc-clear-btn:hover {
+  color: var(--accent-orange);
+}
+
+#calc-input {
+  width: 100%;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 5px 8px;
+  font-size: 13px;
+  outline: none;
+}
+
+#calc-input:focus {
+  border-color: var(--accent-orange);
+}
+
+#calc-input::placeholder {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.calc-result {
+  text-align: right;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent-orange);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: all; /* Cho phép click đúp/bôi đen copy kết quả nhanh */
+}
