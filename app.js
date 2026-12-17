@@ -849,3 +849,153 @@ document.addEventListener("keydown", async (e) => {
     }
   }
 });
+// --- MÁY TÍNH NHANH (QUICK CALCULATOR) ---
+const calcInput = document.getElementById("calc-input");
+const calcResult = document.getElementById("calc-result");
+const calcClearBtn = document.getElementById("calc-clear-btn");
+
+function clearCalc() {
+  if (!calcInput || !calcResult) return;
+  calcInput.value = "";
+  calcResult.textContent = "0";
+}
+
+function sanitizeCalcInput(raw) {
+  // 1. Chỉ giữ lại số 0-9, dấu chấm, dấu phẩy và 4 phép toán + - * /
+  let cleaned = raw.replace(/[^0-9.,+\-*/]/g, "");
+
+  // 2. Nếu nhập 2 dấu phép toán sát nhau -> tự xóa dấu trước, giữ dấu sau (vd: 1+* -> 1*)
+  cleaned = cleaned.replace(/([+\-*/])[+\-*/]+/g, "$1");
+
+  return cleaned;
+}
+
+function evaluateCalcExpression(rawExpr) {
+  if (!rawExpr) return "0";
+
+  // Loại bỏ dấu phép toán còn dư ở cuối khi đang nhập dở (vd: "1+1+" -> "1+1")
+  let expr = rawExpr.replace(/[+\-*/.,]+$/, "");
+  if (!expr) return "0";
+
+  const hasComma = expr.includes(",");
+  const hasDot = expr.includes(".");
+  // Nếu chỉ có dấu phẩy mà không có dấu chấm -> kết quả sẽ hiển thị bằng dấu phẩy
+  const useCommaAsDecimal = hasComma && !hasDot;
+
+  if (hasComma && hasDot) {
+    // Có cả 2: "," là phân tách hàng nghìn (xóa bỏ), "." là phần thập phân
+    expr = expr.replace(/,/g, "");
+  } else if (useCommaAsDecimal) {
+    // Chỉ có ",": đổi tạm thành "." để tính toán
+    expr = expr.replace(/,/g, ".");
+  }
+
+  // Nếu đầu chuỗi là "+" hoặc "*" hoặc "/" thì bỏ qua để tránh lỗi
+  if (/^[*/+]/.test(expr)) {
+    expr = expr.replace(/^[*/+]+/, "");
+  }
+  if (!expr) return "0";
+
+  try {
+    // Tách thành mảng token số & toán tử để tính đúng thứ tự nhân/chia trước, cộng/trừ sau
+    const tokens = expr.match(/-?\d*\.?\d+|[+\-*/]/g);
+    if (!tokens || tokens.length === 0) return "0";
+
+    // Xử lý dấu trừ dính vào số sau một số khác (vd: "5-2" -> ["5", "-", "2"])
+    const normalized = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (
+        t.startsWith("-") &&
+        t.length > 1 &&
+        i > 0 &&
+        !/^[+\-*/]$/.test(tokens[i - 1])
+      ) {
+        normalized.push("-");
+        normalized.push(t.slice(1));
+      } else {
+        normalized.push(t);
+      }
+    }
+
+    // Bước 1: Nhân (*) và Chia (/)
+    let pass1 = [];
+    for (let i = 0; i < normalized.length; i++) {
+      const t = normalized[i];
+      if ((t === "*" || t === "/") && pass1.length > 0 && i + 1 < normalized.length) {
+        const left = parseFloat(pass1.pop());
+        const right = parseFloat(normalized[++i]);
+        if (isNaN(left) || isNaN(right)) continue;
+        if (t === "/" && right === 0) return "Lỗi chia 0";
+        pass1.push(t === "*" ? left * right : left / right);
+      } else {
+        pass1.push(t);
+      }
+    }
+
+    // Bước 2: Cộng (+) và Trừ (-)
+    let result = parseFloat(pass1[0]);
+    if (isNaN(result)) return "0";
+
+    for (let i = 1; i < pass1.length; i += 2) {
+      const op = pass1[i];
+      const next = parseFloat(pass1[i + 1]);
+      if (isNaN(next)) break;
+      if (op === "+") result += next;
+      else if (op === "-") result -= next;
+    }
+
+    if (!isFinite(result)) return "Lỗi";
+
+    // Làm tròn khử sai số dấu phẩy động của JS (vd: 0.1+0.2 = 0.30000000000000004 -> 0.3)
+    const rounded = Math.round(result * 1e10) / 1e10;
+    let formatted = "";
+
+    if (hasComma && hasDot) {
+      // Nếu input có cả 2 -> định dạng phân tách hàng nghìn bằng "," và lẻ bằng "."
+      const parts = rounded.toString().split(".");
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      formatted = parts.join(".");
+    } else if (useCommaAsDecimal) {
+      // Trả kết quả theo đúng input dùng dấu phẩy
+      formatted = rounded.toString().replace(".", ",");
+    } else {
+      formatted = rounded.toString();
+    }
+
+    return formatted;
+  } catch (err) {
+    return "0";
+  }
+}
+
+if (calcInput && calcResult && calcClearBtn) {
+  calcInput.addEventListener("input", () => {
+    const start = calcInput.selectionStart;
+    const oldVal = calcInput.value;
+    const newVal = sanitizeCalcInput(oldVal);
+
+    if (newVal !== oldVal) {
+      calcInput.value = newVal;
+      const diff = oldVal.length - newVal.length;
+      const nextPos = Math.max(0, start - diff);
+      calcInput.setSelectionRange(nextPos, nextPos);
+    }
+
+    calcResult.textContent = evaluateCalcExpression(newVal);
+  });
+
+  calcClearBtn.addEventListener("click", () => {
+    clearCalc();
+    calcInput.focus();
+  });
+
+  // Bấm Esc ngay trong ô máy tính để xóa nhanh
+  calcInput.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      clearCalc();
+    }
+  });
+}
