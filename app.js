@@ -29,7 +29,6 @@ const searchCount = document.getElementById("search-count");
 const clearSearchBtn = document.getElementById("clear-search-btn");
 
 const noteEditor = document.getElementById("note-editor");
-
 const syncStatus = document.getElementById("sync-status");
 
 const themeToggleBtn = document.getElementById("theme-toggle-btn");
@@ -160,7 +159,7 @@ async function handleConnect() {
   googleLoginBtn.querySelector("span").textContent = "ĐANG KIỂM TRA KẾT NỐI...";
 
   try {
-    const res = await fetch(url);
+    const res = await fetch(`${url}?t=${Date.now()}`);
     if (!res.ok) throw new Error("HTTP " + res.status);
     await res.json();
 
@@ -289,11 +288,11 @@ async function pullUpdatesInBackground() {
       renderTabs();
 
       if (activeTabUpdated) {
-  const scrollTop = noteEditor.scrollTop;
-  noteEditor.innerHTML = tabsData[activeTabId].content || "";
-  noteEditor.scrollTop = scrollTop;
-  updateHighlights();
-}
+        const scrollTop = noteEditor.scrollTop;
+        noteEditor.innerHTML = tabsData[activeTabId].content || "";
+        noteEditor.scrollTop = scrollTop;
+        updateHighlights();
+      }
 
       setStatus("Đã cập nhật từ Drive", false);
     }
@@ -306,6 +305,7 @@ async function loadNotesFromDrive(preferredTabId = null) {
   setStatus("Đang tải từ Drive...", true);
   try {
     const res = await fetch(`${scriptUrl}?t=${Date.now()}`);
+    if (!res.ok) throw new Error("HTTP " + res.status);
     const parsed = await res.json();
 
     if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
@@ -369,9 +369,10 @@ function renderTabs() {
   const filteredIds = queryLower
     ? allIds.filter((id) => {
         const t = tabsData[id];
+        const plainContent = (t.content || "").replace(/<[^>]*>/g, " ").toLowerCase();
         return (
           (t.title && t.title.toLowerCase().includes(queryLower)) ||
-          (t.content && t.content.toLowerCase().includes(queryLower))
+          plainContent.includes(queryLower)
         );
       })
     : allIds;
@@ -386,7 +387,7 @@ function renderTabs() {
     const tabEl = document.createElement("div");
     tabEl.className = `tab-item ${id === activeTabId ? "active" : ""} ${queryLower ? "search-match" : ""}`;
     tabEl.dataset.id = id;
-    tabEl.draggable = !queryLower; // Tạm tắt kéo thả khi đang lọc tìm kiếm
+    tabEl.draggable = !queryLower;
 
     // --- KÉO THẢ ĐỔI VỊ TRÍ TAB (DRAG & DROP) ---
     tabEl.addEventListener("dragstart", (e) => {
@@ -502,11 +503,7 @@ function switchTab(tabId) {
 }
 
 function loadActiveTabContent() {
-  if (activeTabId && tabsData[activeTabId]) {
-    noteEditor.innerHTML = (activeTabId && tabsData[activeTabId]) ? (tabsData[activeTabId].content || "") : "";
-  } else {
-    noteEditor.value = "";
-  }
+  noteEditor.innerHTML = (activeTabId && tabsData[activeTabId]) ? (tabsData[activeTabId].content || "") : "";
   updateHighlights();
 }
 
@@ -533,7 +530,6 @@ addTabBtn.addEventListener("click", async () => {
   renderTabs();
   loadActiveTabContent();
 
-  // Tự cuộn thanh tab tới tab mới tạo
   tabsContainer.scrollLeft = tabsContainer.scrollWidth;
   noteEditor.focus();
   await saveNotesToDrive();
@@ -598,7 +594,12 @@ clearSearchBtn.addEventListener("click", () => {
   updateHighlights();
   noteEditor.focus();
 });
-// Lấy HTML sạch (loại bỏ các thẻ mark tìm kiếm trước khi lưu lên Drive)
+
+// --- RICH TEXT & HIGHLIGHT ---
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function getCleanEditorHtml() {
   const clone = noteEditor.cloneNode(true);
   clone.querySelectorAll("mark.search-hl").forEach((m) => {
@@ -617,10 +618,9 @@ function clearHighlights() {
     while (m.firstChild) parent.insertBefore(m.firstChild, m);
     parent.removeChild(m);
   });
-  noteEditor.normalize(); // Gộp các text node lại cho sạch
+  noteEditor.normalize();
 }
 
-// Highlight văn bản trong contenteditable bằng TreeWalker
 function highlightTextInEditor(keyword, caseInsensitive = true) {
   clearHighlights();
   if (!keyword) return 0;
@@ -676,7 +676,6 @@ function updateHighlights() {
     return;
   }
 
-  // Highlight khi bôi đen (>= 2 ký tự) giống Sublime Text
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed || !noteEditor.contains(sel.anchorNode)) {
     clearHighlights();
@@ -689,7 +688,6 @@ function updateHighlights() {
     return;
   }
 
-  // Chỉ tô màu khi có từ 2 lần xuất hiện trở lên trong text
   const plainText = noteEditor.innerText || "";
   const regex = new RegExp(escapeRegExp(selectedText), "g");
   const matches = plainText.match(regex);
@@ -698,100 +696,14 @@ function updateHighlights() {
     return;
   }
 
-  // Lưu vùng chọn hiện tại tạm thời không làm mất bôi đen khi không cần thiết
   highlightTextInEditor(selectedText, false);
 }
-// --- HIGHLIGHT THÔNG MINH ---
-function escapeHtml(str) {
-  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
 
-function escapeRegExp(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function clearHighlights() {
-  highlightBackdrop.innerHTML = "";
-}
-
-function updateHighlights() {
-  const text = noteEditor.value;
-  if (!text) {
-    clearHighlights();
-    if (searchQuery.trim()) searchCount.textContent = "0";
-    return;
-  }
-
-  const trimmedSearch = searchQuery.trim();
-  if (trimmedSearch.length > 0) {
-    const regex = new RegExp(escapeRegExp(trimmedSearch), "gi");
-    const matches = text.match(regex);
-    searchCount.textContent = matches ? `${matches.length}` : "0";
-
-    if (!matches) {
-      clearHighlights();
-      return;
-    }
-    renderMarks(text, regex);
-    return;
-  }
-
-  const start = noteEditor.selectionStart;
-  const end = noteEditor.selectionEnd;
-  if (start === end) {
-    clearHighlights();
-    return;
-  }
-
-  const selectedText = text.substring(start, end);
-  if (selectedText.trim().length < 2 || selectedText.includes("\n")) {
-    clearHighlights();
-    return;
-  }
-
-  const regex = new RegExp(escapeRegExp(selectedText), "g");
-  const matches = text.match(regex);
-  if (!matches || matches.length < 2) {
-    clearHighlights();
-    return;
-  }
-
-  renderMarks(text, regex);
-}
-
-function renderMarks(text, regex) {
-  let resultHtml = "";
-  let lastIndex = 0;
-  let match;
-
-  while ((match = regex.exec(text)) !== null) {
-    resultHtml += escapeHtml(text.slice(lastIndex, match.index));
-    resultHtml += `<mark>${escapeHtml(match[0])}</mark>`;
-    lastIndex = match.index + match[0].length;
-  }
-  resultHtml += escapeHtml(text.slice(lastIndex));
-
-  if (text.endsWith("\n")) {
-    resultHtml += " ";
-  }
-
-  highlightBackdrop.innerHTML = resultHtml;
-  syncScroll();
-}
-
-function syncScroll() {
-  highlightBackdrop.scrollTop = noteEditor.scrollTop;
-  highlightBackdrop.scrollLeft = noteEditor.scrollLeft;
-}
-
-noteEditor.addEventListener("select", updateHighlights);
 noteEditor.addEventListener("mouseup", updateHighlights);
 noteEditor.addEventListener("keyup", updateHighlights);
-noteEditor.addEventListener("scroll", syncScroll);
 
 // --- TỰ ĐỘNG LƯU ---
 noteEditor.addEventListener("input", () => {
-  updateHighlights();
   if (!activeTabId || !tabsData[activeTabId]) return;
 
   isTyping = true;
@@ -852,7 +764,7 @@ function setStatus(text, isBusy) {
   }
 }
 
-// --- PHÍM TẮT (ESC, CTRL + S, CTRL + F) ---
+// --- PHÍM TẮT (ESC, CTRL + S, CTRL + F, CTRL + B/I/U/T) ---
 document.addEventListener("keydown", async (e) => {
   if (e.key === "Escape") {
     hideContextMenu();
@@ -861,56 +773,57 @@ document.addEventListener("keydown", async (e) => {
     }
   }
 
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-    e.preventDefault();
-    e.stopPropagation();
+  if ((e.ctrlKey || e.metaKey) && !appScreen.classList.contains("hidden")) {
+    const key = e.key.toLowerCase();
 
-    if (!appScreen.classList.contains("hidden") && activeTabId && tabsData[activeTabId]) {
-      clearTimeout(saveTimeout);
-      tabsData[activeTabId].content = getCleanEditorHtml();
-      tabsData[activeTabId].updatedAt = Date.now();
-      await saveNotesToDrive();
-      setStatus("Đã tự động lưu", false);
+    // Ctrl + S: Force lưu ngay lập tức
+    if (key === "s") {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (activeTabId && tabsData[activeTabId]) {
+        clearTimeout(saveTimeout);
+        tabsData[activeTabId].content = getCleanEditorHtml();
+        tabsData[activeTabId].updatedAt = Date.now();
+        await saveNotesToDrive();
+        setStatus("Đã tự động lưu", false);
+      }
+      return;
     }
-  }
 
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-    if (!appScreen.classList.contains("hidden")) {
+    // Ctrl + F: Focus ô tìm kiếm
+    if (key === "f") {
       e.preventDefault();
       searchInput.focus();
       searchInput.select();
+      return;
+    }
+
+    // Ctrl + B / I / U / T: Định dạng chữ
+    if (document.activeElement === noteEditor && ["b", "i", "u", "t"].includes(key)) {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const cmdMap = {
+        b: "bold",
+        i: "italic",
+        u: "underline",
+        t: "strikeThrough"
+      };
+
+      document.execCommand(cmdMap[key], false, null);
+
+      if (activeTabId && tabsData[activeTabId]) {
+        isTyping = true;
+        tabsData[activeTabId].content = getCleanEditorHtml();
+        tabsData[activeTabId].updatedAt = Date.now();
+        setStatus("Đang nhập...", true);
+
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(() => {
+          saveNotesToDrive();
+        }, 600);
+      }
     }
   }
-  // --- ĐỊNH DẠNG CHỮ (CTRL+B, I, U, T) ---
-if ((e.ctrlKey || e.metaKey) && !appScreen.classList.contains("hidden")) {
-  const key = e.key.toLowerCase();
-  const isFocusedEditor = document.activeElement === noteEditor;
-
-  if (isFocusedEditor && ["b", "i", "u", "k"].includes(key)) {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const cmdMap = {
-      b: "bold",
-      i: "italic",
-      u: "underline",
-      k: "strikeThrough"
-    };
-
-    document.execCommand(cmdMap[key], false, null);
-
-    // Kích hoạt tự động lưu sau khi đổi định dạng
-    if (activeTabId && tabsData[activeTabId]) {
-      isTyping = true;
-      tabsData[activeTabId].content = getCleanEditorHtml();
-      tabsData[activeTabId].updatedAt = Date.now();
-      setStatus("Đang nhập...", true);
-
-      clearTimeout(saveTimeout);
-      saveTimeout = setTimeout(() => {
-        saveNotesToDrive();
-      }, 600);
-    }
-  }
-}
 });
