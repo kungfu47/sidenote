@@ -508,3 +508,8 @@ body, html {
 .modal-btn-danger:hover {
   background-color: var(--accent-orange-hover);
 }
+.strike-btn {
+  text-decoration: line-through;
+  font-weight: 700;
+  min-width: 22px;
+}
