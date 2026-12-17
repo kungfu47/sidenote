@@ -555,7 +555,7 @@ body, html {
   border: 1px solid var(--border-color);
   color: var(--text-main);
   padding: 5px 8px;
-  font-size: 13px;
+  font-size: 20px;
   outline: none;
 }
 
@@ -570,7 +570,7 @@ body, html {
 
 .calc-result {
   text-align: right;
-  font-size: 18px;
+  font-size: 25px;
   font-weight: 700;
   color: var(--accent-orange);
   white-space: nowrap;
