@@ -49,6 +49,14 @@
     <div class="editor-container">
       <div id="note-editor" class="note-editor" contenteditable="true" spellcheck="false" data-placeholder="Nhập ghi chú tại đây... (Ctrl+B Đậm, Ctrl+I Nghiêng, Ctrl+U Gạch chân, Ctrl+T Gạch ngang)"></div>
     </div>
+    <div id="quick-calc" class="quick-calc">
+      <div class="calc-header">
+        <span>CALCULATOR</span>
+        <button id="calc-clear-btn" class="calc-clear-btn" title="Xóa nhanh (Esc)">&times;</button>
+      </div>
+      <input type="text" id="calc-input" placeholder="Nhập phép tính... (vd: 1+1*2)" autocomplete="off" spellcheck="false" />
+      <div id="calc-result" class="calc-result">0</div>
+    </div>
   </div>
 
   <!-- MÀN HÌNH KẾT NỐI APPS SCRIPT -->
