@@ -515,7 +515,7 @@ body, html {
 }
 /* --- MÁY TÍNH NHANH Ở ĐÁY (~100px) --- */
 .quick-calc {
-  height: 100px;
+  height: 130px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
