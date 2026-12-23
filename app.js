@@ -677,6 +677,10 @@ function updateHighlights() {
     return;
   }
 
+  // Không còn tự động highlight khi bôi đen -> xóa mark cũ (nếu có) để giữ nguyên vùng chọn
+  clearHighlights();
+}
+
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed || !noteEditor.contains(sel.anchorNode)) {
     clearHighlights();
@@ -700,8 +704,6 @@ function updateHighlights() {
   highlightTextInEditor(selectedText, false);
 }
 
-noteEditor.addEventListener("mouseup", updateHighlights);
-noteEditor.addEventListener("keyup", updateHighlights);
 
 // --- TỰ ĐỘNG LƯU ---
 noteEditor.addEventListener("input", () => {
