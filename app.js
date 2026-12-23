@@ -681,9 +681,6 @@ function updateHighlights() {
   clearHighlights();
 }
 
- 
-
-
 // --- TỰ ĐỘNG LƯU ---
 noteEditor.addEventListener("input", () => {
   if (!activeTabId || !tabsData[activeTabId]) return;
