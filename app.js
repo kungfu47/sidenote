@@ -681,28 +681,7 @@ function updateHighlights() {
   clearHighlights();
 }
 
-  const sel = window.getSelection();
-  if (!sel || sel.isCollapsed || !noteEditor.contains(sel.anchorNode)) {
-    clearHighlights();
-    return;
-  }
-
-  const selectedText = sel.toString();
-  if (selectedText.trim().length < 2 || selectedText.includes("\n")) {
-    clearHighlights();
-    return;
-  }
-
-  const plainText = noteEditor.innerText || "";
-  const regex = new RegExp(escapeRegExp(selectedText), "g");
-  const matches = plainText.match(regex);
-  if (!matches || matches.length < 2) {
-    clearHighlights();
-    return;
-  }
-
-  highlightTextInEditor(selectedText, false);
-}
+ 
 
 
 // --- TỰ ĐỘNG LƯU ---
