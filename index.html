@@ -37,7 +37,26 @@
     <div class="toolbar">
       <span id="sync-status" class="status-text">Đã đồng bộ Drive</span>
       <div class="toolbar-actions">
+        <button id="bold-btn" class="tool-btn fmt-b" title="In đậm (Ctrl+B)">B</button>
+        <button id="italic-btn" class="tool-btn fmt-i" title="In nghiêng (Ctrl+I)">I</button>
         <button id="strike-btn" class="tool-btn strike-btn" title="Gạch ngang chữ đã chọn (Ctrl+Shift+X)">S</button>
+
+        <!-- Ô chọn màu nền -->
+        <div class="bg-picker-wrap">
+          <button id="bg-picker-btn" class="tool-btn bg-picker-btn" title="Đổi màu nền tối">
+            <span id="bg-swatch-preview" class="bg-swatch-preview"></span>
+          </button>
+          <div id="bg-color-palette" class="bg-color-palette hidden">
+            <button class="bg-swatch" data-color="#141414" style="background:#141414;" title="Đen mặc định"></button>
+            <button class="bg-swatch" data-color="#1b1b1e" style="background:#1b1b1e;" title="Xám than"></button>
+            <button class="bg-swatch" data-color="#121826" style="background:#121826;" title="Xanh đêm đậm"></button>
+            <button class="bg-swatch" data-color="#1a1325" style="background:#1a1325;" title="Tím than đậm"></button>
+            <button class="bg-swatch" data-color="#111d18" style="background:#111d18;" title="Xanh rêu đậm"></button>
+            <button class="bg-swatch" data-color="#1f1613" style="background:#1f1613;" title="Nâu cà phê đậm"></button>
+            <button class="bg-swatch" data-color="#221216" style="background:#221216;" title="Đỏ rượu vang đậm"></button>
+          </div>
+        </div>
+
         <button id="theme-toggle-btn" class="tool-btn" title="Chuyển giao diện Sáng / Tối">Tối</button>
         <button id="font-dec-btn" class="tool-btn" title="Giảm cỡ chữ">A-</button>
         <span id="font-size-label" class="font-label">14px</span>
