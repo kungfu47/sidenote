@@ -578,3 +578,69 @@ body, html {
   text-overflow: ellipsis;
   user-select: all; /* Cho phép click đúp/bôi đen copy kết quả nhanh */
 }
+/* --- NÚT B, I, S --- */
+.fmt-b {
+  font-weight: 800;
+  min-width: 22px;
+}
+
+.fmt-i {
+  font-style: italic;
+  font-family: Georgia, serif;
+  font-weight: 600;
+  min-width: 22px;
+}
+
+/* --- BẢNG CHỌN MÀU NỀN TỐI --- */
+.bg-picker-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bg-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+}
+
+.bg-swatch-preview {
+  display: block;
+  width: 12px;
+  height: 12px;
+  background-color: var(--bg-main);
+  border: 1px solid var(--text-muted);
+}
+
+.bg-color-palette {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 9998;
+  display: grid;
+  grid-template-columns: repeat(4, 22px);
+  gap: 5px;
+  padding: 6px;
+  background-color: var(--bg-bar);
+  border: 1px solid var(--border-color);
+  border-top: 2px solid var(--accent-orange);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.bg-swatch {
+  width: 22px;
+  height: 22px;
+  border: 1px solid #555555;
+  cursor: pointer;
+}
+
+.bg-swatch:hover {
+  border-color: var(--accent-orange);
+  transform: scale(1.1);
+}
+
+.bg-swatch.active {
+  outline: 2px solid var(--accent-orange);
+  border-color: #ffffff;
+}
