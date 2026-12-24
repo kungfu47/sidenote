@@ -9,6 +9,8 @@ let saveTimeout = null;
 let syncInterval = null;
 let isTyping = false;
 let isSyncing = false;
+let customBgColor = "#141414";
+let lastLocalMutationAt = 0;
 
 // State cho Context Menu, Confirm Modal, Drag & Drop
 let contextTabId = null;
@@ -32,6 +34,11 @@ const noteEditor = document.getElementById("note-editor");
 const syncStatus = document.getElementById("sync-status");
 
 const strikeBtn = document.getElementById("strike-btn");
+const boldBtn = document.getElementById("bold-btn");
+const italicBtn = document.getElementById("italic-btn");
+const bgPickerBtn = document.getElementById("bg-picker-btn");
+const bgSwatchPreview = document.getElementById("bg-swatch-preview");
+const bgColorPalette = document.getElementById("bg-color-palette");
 const themeToggleBtn = document.getElementById("theme-toggle-btn");
 const fontDecBtn = document.getElementById("font-dec-btn");
 const fontIncBtn = document.getElementById("font-inc-btn");
@@ -50,11 +57,18 @@ const confirmOkBtn = document.getElementById("confirm-ok-btn");
 
 // --- KHỞI ĐỘNG EXTENSION ---
 document.addEventListener("DOMContentLoaded", async () => {
-  const stored = await chrome.storage.local.get(["scriptUrl", "fontSize", "isLightTheme", "lastActiveTab"]);
+  const stored = await chrome.storage.local.get([
+    "scriptUrl",
+    "fontSize",
+    "isLightTheme",
+    "customBgColor",
+    "lastActiveTab"
+  ]);
 
   if (stored.fontSize) currentFontSize = stored.fontSize;
   applyFontSize();
 
+  if (stored.customBgColor) customBgColor = stored.customBgColor;
   if (stored.isLightTheme) isLightTheme = stored.isLightTheme;
   applyTheme();
 
@@ -241,7 +255,16 @@ function normalizeTabOrders(sortedIds) {
 }
 
 async function pullUpdatesInBackground() {
-  if (!scriptUrl || isTyping || isSyncing || draggedTabId || document.hidden) return;
+  if (
+    !scriptUrl ||
+    isTyping ||
+    isSyncing ||
+    draggedTabId ||
+    document.hidden ||
+    Date.now() - lastLocalMutationAt < 4000
+  ) {
+    return;
+  }
 
   try {
     const res = await fetch(`${scriptUrl}?t=${Date.now()}`);
@@ -338,6 +361,7 @@ async function loadNotesFromDrive(preferredTabId = null) {
 
 async function saveNotesToDrive() {
   if (!scriptUrl) return;
+  lastLocalMutationAt = Date.now();
   isSyncing = true;
   setStatus("Đang lưu lên Drive...", true);
   try {
@@ -348,6 +372,7 @@ async function saveNotesToDrive() {
     });
     const data = await res.json();
     if (data.status === "ok") {
+      lastLocalMutationAt = Date.now();
       setStatus("Đã tự động lưu", false);
     } else {
       throw new Error(data.message || "Lỗi server");
@@ -721,6 +746,19 @@ if (strikeBtn) {
     applyTextFormat("strikeThrough");
   });
 }
+if (boldBtn) {
+  boldBtn.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    applyTextFormat("bold");
+  });
+}
+
+if (italicBtn) {
+  italicBtn.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    applyTextFormat("italic");
+  });
+}
 
 // --- CHUYỂN ĐỔI GIAO DIỆN SÁNG / TỐI ---
 function applyTheme() {
@@ -732,6 +770,46 @@ function applyTheme() {
     themeToggleBtn.textContent = "Tối";
   }
   chrome.storage.local.set({ isLightTheme });
+  applyCustomBgColor();
+}
+
+function applyCustomBgColor(color) {
+  if (color) customBgColor = color;
+  if (bgSwatchPreview) bgSwatchPreview.style.backgroundColor = customBgColor;
+
+  if (!isLightTheme) {
+    document.documentElement.style.setProperty("--bg-main", customBgColor);
+  } else {
+    document.documentElement.style.removeProperty("--bg-main");
+  }
+
+  document.querySelectorAll(".bg-swatch").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.color === customBgColor);
+  });
+
+  chrome.storage.local.set({ customBgColor });
+}
+
+if (bgPickerBtn && bgColorPalette) {
+  bgPickerBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    bgColorPalette.classList.toggle("hidden");
+  });
+
+  bgColorPalette.querySelectorAll(".bg-swatch").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const chosen = btn.dataset.color;
+      isLightTheme = false; // Tự động chuyển về Dark mode khi chọn màu nền tối
+      applyTheme();
+      applyCustomBgColor(chosen);
+      bgColorPalette.classList.add("hidden");
+    });
+  });
+
+  document.addEventListener("click", () => {
+    bgColorPalette.classList.add("hidden");
+  });
 }
 
 themeToggleBtn.addEventListener("click", () => {
